@@ -32,6 +32,7 @@ from .tools import (
     DailyBriefingTool,
 )
 from .tools.assist_data import db_path, resolve_when
+from .tools.habits_tool import HabitsTool
 from .pure_utils import edit_distance
 
 
@@ -129,6 +130,85 @@ def _parse_shortcut(task: str) -> Optional[Tuple[str, str]]:
 
 
 # --------------------------------------------------------------------------- #
+# 提醒时间解析：自然语言 -> (标题, 触发时间)
+# --------------------------------------------------------------------------- #
+
+_DAY_WORD = (
+    r"(?:今天|今晚|今早|今晨|明早|明晨|明晚|明天|明日|后天|大后天"
+    r"|下周[一二三四五六日天]|周[一二三四五六日天]|星期[一二三四五六日天])"
+)
+_PERIOD = r"(?:凌晨|早上|上午|中午|午后|下午|傍晚|晚上|夜里)"
+_NUM = r"[0-9一二两三四五六七八九十]{1,3}"
+_CLOCK = (
+    rf"(?:{_NUM}\s*[:：]\s*\d{{1,2}}(?:\s*分)?"
+    rf"|{_NUM}\s*点\s*(?:{_NUM}\s*分?|半)?"
+    rf"|{_NUM}\s*时\s*(?:{_NUM}\s*分?|半)?)"
+)
+_ISO_DT = r"\d{4}-\d{2}-\d{2}(?:[T ]\d{1,2}:\d{2}(?::\d{2})?)?"
+_REMIND_TIME_RE = re.compile(
+    rf"({_ISO_DT}"
+    rf"|(?:(?:{_DAY_WORD})\s*)?(?:(?:{_PERIOD})\s*)?(?:{_CLOCK}|中午|傍晚)"
+    rf"|(?:{_DAY_WORD}))"
+)
+_DAY_WORD_RE = re.compile(_DAY_WORD)
+_ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}")
+
+# 模糊日期词归一化：解析器把"明早"按今天处理，先换成完整表达
+_DAY_NORMALIZE = (
+    ("明早", "明天早上"), ("明晚", "明天晚上"),
+    ("今早", "今天早上"), ("今晨", "今天早上"),
+)
+
+
+def _split_reminder_time(text: str) -> Tuple[str, Optional[datetime]]:
+    """把 '/remind 开会 下午3点' 拆成 (标题, 触发时间)。
+
+    支持 ISO 时间、'X点/XX:XX/明早八点/明天下午三点'；已过时间顺延一天。
+    无法识别时间时返回 (原文, None)，由调用方兜底。
+    """
+    t = re.sub(r"\s+", " ", (text or "").strip().strip("。.!！?？"))
+    if not t:
+        return "", None
+
+    m = None
+    for cand in _REMIND_TIME_RE.finditer(t):
+        m = cand  # 时间表达通常出现在句尾，取最后一个命中
+    if m is None:
+        return t, None
+
+    expr = m.group(0)
+    head, tail = t[:m.start()], t[m.end():]
+    # 命中纯钟点时，向前就近借一个日期词（"明天 开会 15:00"）
+    if not _ISO_DATE_RE.match(expr):
+        dm = None
+        for cand in _DAY_WORD_RE.finditer(head):
+            dm = cand
+        if dm:
+            expr = dm.group(0) + " " + expr
+            head = head[:dm.start()] + " " + head[dm.end():]
+
+    normalized = expr
+    for a, b in _DAY_NORMALIZE:
+        normalized = normalized.replace(a, b)
+    # 解析器只认中文"八点半"，阿拉伯数字"8点半"会丢掉 :30
+    normalized = re.sub(r"(\d{1,2})\s*点半", lambda m: f"{m.group(1)}:30", normalized)
+
+    start, _end, _conf = resolve_when(normalized)
+    if start is None:
+        start, _end, _conf = resolve_when(t)  # 原文整体兜底
+
+    title = re.sub(r"\s+", " ", f"{head} {tail}").strip(" ，,。.！!：:；;—-~ ")
+    title = title or "提醒"
+
+    if start is None:
+        return title, None
+    # 已过时间顺延到明天（闹钟类默认行为），显式 ISO 日期除外
+    if start <= datetime.now() and not _ISO_DATE_RE.match(expr):
+        start = start + timedelta(days=1)
+    return title, start
+
+
+# --------------------------------------------------------------------------- #
 # Personal Agent
 # --------------------------------------------------------------------------- #
 
@@ -207,7 +287,7 @@ class PersonalAgent(OpenMythosAgent):
         for cls in (
             CalendarTool, NotesTool, TaskTool, RemindersTool,
             FinanceTool, HealthTool, TravelTool, ContactsTool,
-            DailyBriefingTool,
+            DailyBriefingTool, HabitsTool,
         ):
             try:
                 if cls.name not in TOOLS_REGISTRY._tools:
@@ -377,14 +457,19 @@ class PersonalAgent(OpenMythosAgent):
     def _cmd_remind(self, rest: str) -> str:
         if not rest:
             return "用法：/remind <内容> <时间>，例如：/remind 开会 下午3点"
-        # 拆分时间：取最后一个"X点/XX:XX/明天"等
         rem = self._tool("reminders")
         if not rem:
             return "提醒工具未就绪。"
+        title, trigger = _split_reminder_time(rest)
+        fallback_note = None
+        if trigger is None:
+            trigger = datetime.now() + timedelta(hours=1)
+            fallback_note = "未识别到具体时间，默认 1 小时后触发"
         try:
-            r = rem.execute(action="create", title=rest, message=rest)
+            r = rem.execute(action="create", title=title, message=rest, trigger_time=trigger.isoformat())
             if r.success:
-                return f"⏰ 提醒已设：{rest}"
+                when = trigger.strftime("%Y-%m-%d %H:%M")
+                return f"⏰ 提醒已设：{title}（{when}）" + (f"（{fallback_note}）" if fallback_note else "")
             return f"设提醒失败：{r.error}"
         except Exception as e:
             return f"设提醒异常：{e}"
@@ -435,14 +520,29 @@ class PersonalAgent(OpenMythosAgent):
     def _cmd_habit(self, rest: str) -> str:
         if not rest:
             return "用法：/habit <习惯名称>，例如：/habit 早起喝水"
-        # 习惯打卡：建一条今日 health/nutrition 记录或笔记
-        note = self._tool("notes")
-        if note:
-            try:
-                note.execute(action="create", title=f"习惯打卡：{rest}", content=f"✅ {date.today().isoformat()} 已打卡：{rest}", category="Habit")
-            except Exception as e:
-                self.logger.debug(f"habit note record skipped: {e}")
-        return f"✅ 习惯打卡记录：{rest}"
+        name = rest.strip()
+        hb = self._tool("habits")
+        if not hb:
+            return "习惯工具未就绪。"
+        # 首次打卡自动建档，之后直接 check-in
+        r = hb.execute(action="check", name=name)
+        if not r.success and "not found" in (r.error or "").lower():
+            c = hb.execute(action="create", name=name)
+            if c.success:
+                r = hb.execute(action="check", name=name)
+        if not r.success:
+            return f"打卡失败：{r.error}"
+        msg = f"✅ 已打卡：{name}"
+        try:
+            st = hb.execute(action="stats", name=name)
+            if st.success:
+                cur = (st.metadata or {}).get("current_streak")
+                best = (st.metadata or {}).get("longest_streak")
+                if cur:
+                    msg += f" 🔥 连续 {cur} 天（最长 {best} 天）"
+        except Exception as e:
+            self.logger.debug(f"habit stats skipped: {e}")
+        return msg
 
     def _cmd_profile(self, rest: str) -> str:
         profile = self._load_profile()
@@ -610,7 +710,15 @@ class PersonalAgent(OpenMythosAgent):
 
         # 提醒意图
         if any(k in tl for k in ("提醒我|闹钟|定时提醒|remind".split("|"))) or re.search(r"(提醒我|定个闹钟|提醒)", tl):
-            return ("reminders", {"action": "create", "title": t}, 0.9, "personal: quick reminder")
+            title, trig = _split_reminder_time(t)
+            if trig is None:
+                trig = datetime.now() + timedelta(hours=1)
+            return ("reminders", {
+                "action": "create",
+                "title": title or t,
+                "message": t,
+                "trigger_time": trig.isoformat(),
+            }, 0.9, "personal: quick reminder")
 
         # 记账意图
         m = re.search(r"(花了|花|付了|支出)\s*(\d+(?:\.\d+)?)", tl)
