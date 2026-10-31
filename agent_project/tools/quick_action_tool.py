@@ -73,7 +73,7 @@ class QuickActionTool(BaseTool):
     def _go_out(self) -> ToolResult:
         lines: List[str] = ["🚪 出门助手："]
         # weather
-        w = _call("weather", location="上海", days=1)
+        w = _call("weather", location="Shanghai", days=1)
         if w.success:
             lines.append(f"  🌤 {w.output.strip().splitlines()[0] if w.output else '查询中'}")
         else:

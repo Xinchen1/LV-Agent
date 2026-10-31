@@ -177,6 +177,35 @@ class DateTimeParser:
                     continue
         return None
     
+    def _extract_clock(self, text: str) -> Optional[time]:
+        """从文本抽取钟点: '3点/15:00/三点半/八点/3pm'; 含下午/晚/夜半日修正。抽不到返回 None。"""
+        if not text:
+            return None
+        m = re.search(r'(\d{1,2})\s*[点时:：]\s*(\d{1,2})?', text)
+        if m:
+            hour = int(m.group(1))
+            minute = int(m.group(2)) if m.group(2) else 0
+        else:
+            m = re.search(r'([零一二两三四五六七八九十]{1,3})\s*点(?:([零一二两三四五六七八九十]+|半))?分?', text)
+            if m:
+                hour = _to_int_cn(m.group(1))
+                minute = _to_int_cn(m.group(2)) or 0
+                if hour is None:
+                    return None
+            else:
+                m = re.search(r'(\d{1,2})\s*(am|pm)\b', text.lower())
+                if not m:
+                    return None
+                hour = int(m.group(1))
+                minute = 0
+                if m.group(2) == "pm" and hour < 12:
+                    hour += 12
+                elif m.group(2) == "am" and hour == 12:
+                    hour = 0
+        if any(w in text for w in ("下午", "晚", "夜")) and hour < 12:
+            hour += 12
+        return time(hour % 24, minute)
+
     def _parse_chinese(self, text: str) -> Optional[ParsedDateTime]:
         """Parse Chinese natural language date/time."""
         # Check for recurrence first
@@ -191,47 +220,8 @@ class DateTimeParser:
         for word, offset in self.CN_RELATIVE_DAYS.items():
             if word in text:
                 target_date = self.ref_date + timedelta(days=offset)
-                # Check for time specification
-                time_match = re.search(r'(\d{1,2})[点时:：](\d{2})?', text)
-                if not time_match and any(c in text for c in "点时:："):
-                    # 中文数字时间: "三点" "十二点半" "两点半" → 归一成阿拉伯数字再匹配
-                    _cn = {"一": 1, "两": 2, "二": 2, "三": 3, "四": 4, "五": 5,
-                           "六": 6, "七": 7, "八": 8, "九": 9, "十": 10, "零": 0}
-                    m = re.search(
-                        r"([零一二两三四五六七八九十]{1,3})点(?:([零一二两三四五六七八九十]+|半)?)分?",
-                        text,
-                    )
-                    if m and m.group(1):
-                        h_part, m_part = m.group(1), m.group(2)
-                        def _to_int(s):
-                            if s is None:
-                                return ""
-                            if s == "半":
-                                return "30"
-                            s = s.replace("零", "").replace("两", "二")
-                            if s and all(ch in "零一二三四五六七八九十" for ch in s):
-                                # 十X / X十 / 十 / 普通位值
-                                if s in _cn:
-                                    return str(_cn[s])
-                                if s.startswith("十"):
-                                    nxt = _cn.get(s[1:])
-                                    return ("1" + str(nxt)) if nxt is not None else "10"
-                                if "十" in s:
-                                    a, b = s.split("十", 1)
-                                    return str(_cn.get(a, 0) * 10 + (_cn.get(b, 0) if b else 0))
-                                return ""
-                            return s
-                        num_text = f"{_to_int(h_part)}点{_to_int(m_part)}"
-                        time_match = re.search(r'(\d{1,2})[点时:：](\d{2})?', num_text)
-                if time_match:
-                    hour = int(time_match.group(1))
-                    # 上午/下午/晚上 半日修正: "下午3点"→15:00; "中午12点"→12:00
-                    if any(m in text for m in ("下午", "晚", "夜")) and hour < 12:
-                        hour += 12
-                    minute = int(time_match.group(2)) if time_match.group(2) else 0
-                    dt = datetime.combine(target_date, time(hour, minute))
-                else:
-                    dt = datetime.combine(target_date, time(9, 0))
+                clock = self._extract_clock(text)
+                dt = datetime.combine(target_date, clock or time(9, 0))
                 
                 end_dt = dt + timedelta(hours=1)  # Default 1 hour duration
                 return ParsedDateTime(
@@ -254,7 +244,8 @@ class DateTimeParser:
                     days_ahead += 7
                 
                 target_date = self.ref_date + timedelta(days=days_ahead)
-                dt = datetime.combine(target_date, time(9, 0))
+                clock = self._extract_clock(text)
+                dt = datetime.combine(target_date, clock or time(9, 0))
                 return ParsedDateTime(
                     start=dt, end=dt + timedelta(hours=1),
                     granularity=TimeGranularity.DAY,
@@ -281,14 +272,8 @@ class DateTimeParser:
                 try:
                     year, month, day = extractor(match)
                     target_date = date(year, month, day)
-                    # Check for time
-                    time_match = re.search(r'(\d{1,2})[点时:：](\d{2})?', text)
-                    if time_match:
-                        hour = int(time_match.group(1))
-                        minute = int(time_match.group(2)) if time_match.group(2) else 0
-                        dt = datetime.combine(target_date, time(hour, minute))
-                    else:
-                        dt = datetime.combine(target_date, time(9, 0))
+                    clock = self._extract_clock(text)
+                    dt = datetime.combine(target_date, clock or time(9, 0))
                     return ParsedDateTime(
                         start=dt, end=dt + timedelta(hours=1),
                         granularity=TimeGranularity.DAY,
@@ -315,11 +300,8 @@ class DateTimeParser:
         for word, offset in self.EN_RELATIVE_DAYS.items():
             if word in text:
                 target_date = self.ref_date + timedelta(days=offset)
-                time_match = re.search(r'(\d{1,2}):(\d{2})', text)
-                if time_match:
-                    dt = datetime.combine(target_date, time(int(time_match.group(1)), int(time_match.group(2))))
-                else:
-                    dt = datetime.combine(target_date, time(9, 0))
+                clock = self._extract_clock(text)
+                dt = datetime.combine(target_date, clock or time(9, 0))
                 return ParsedDateTime(
                     start=dt, end=dt + timedelta(hours=1),
                     granularity=TimeGranularity.DAY,
@@ -340,7 +322,8 @@ class DateTimeParser:
                     days_ahead += 7
                 
                 target_date = self.ref_date + timedelta(days=days_ahead)
-                dt = datetime.combine(target_date, time(9, 0))
+                clock = self._extract_clock(text)
+                dt = datetime.combine(target_date, clock or time(9, 0))
                 return ParsedDateTime(
                     start=dt, end=dt + timedelta(hours=1),
                     granularity=TimeGranularity.DAY,

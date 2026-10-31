@@ -573,6 +573,11 @@ class PersonalAgent(OpenMythosAgent):
         tl = task.lower()
         t = task
 
+        # "提醒我X点出门/睡前提醒我..." 本质是一次提醒请求，
+        # 不应被出门/睡前复合动作截走而丢掉具体钟点，让位给提醒快路。
+        if re.search(r"(提醒|闹钟|remind\s+me)", tl):
+            return None
+
         # 出门模式：查天气 + 日历 + 提醒带伞
         if any(k in tl for k in ("出门", "出门了", "去上班", "通勤", "出门模式")):
             return self._quick_go_out()
@@ -619,7 +624,7 @@ class PersonalAgent(OpenMythosAgent):
         if weather:
             try:
                 city = self.get_profile("home_address", "")
-                r = weather.execute(action="get", city=city or "上海")
+                r = weather.execute(location=city or "Shanghai")
                 if r.success:
                     lines.append(f"  🌤 {r.output}")
                 else:
