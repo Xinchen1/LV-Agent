@@ -33,6 +33,29 @@ def is_mostly_english(s: str, threshold: float = 0.7) -> bool:
     return len(ascii_letters) / len(letters) >= threshold
 
 
+def has_cjk(s: str) -> bool:
+    """文本是否含 CJK 文字(中日韩), 用于判断用户是否用中文提问."""
+    return bool(s) and any('\u4e00' <= c <= '\u9fff' or '\u3040' <= c <= '\u30ff' for c in s)
+
+
+def language_mismatch(user_task: str, answer: str) -> bool:
+    """用户用中文提问, 但最终答案却以英文为主(且有实质长度) → 判定语言错位.
+
+    阈值保守: 答案至少 40 个字母才判, 避免 "OK"/"Done" 短答被误杀;
+    代码块/URL 多的英文技术回答不算错位(含中文任务里模型正常用英文写代码说明)。
+    """
+    if not user_task or not answer:
+        return False
+    if not has_cjk(user_task):
+        return False
+    # 剥掉 markdown 代码块后再判断, 避免纯代码英文回答被误判
+    stripped = re.sub(r'```.*?```', ' ', answer, flags=re.DOTALL)
+    letters = [c for c in stripped if c.isalpha()]
+    if len(letters) < 40:
+        return False
+    return is_mostly_english(stripped)
+
+
 # 行首"自言自语"特征词: 用于流式逐行过滤模型泄露到正文前的英文元推理行。
 # 只匹配强元推理标记(we need to / the user / let me / to answer / according to ...),
 # 不放宽到裸 "I/We/So" 等, 避免误删正常的英文回答句。
@@ -62,30 +85,29 @@ def is_leaked_self_talk(line: str) -> bool:
 def strip_leaked_reasoning(text: str) -> str:
     """剥离模型未用 <think> 标签时泄露到正文开头的英文元推理(自我对话).
 
-    典型症状: 模型先写一段英文 "We need to answer the user's question... / The user asks...
-    然后才切到用户语言(如中文)给出真正答案, 两者往往以换行分隔。
+    典型症状: 模型先写一大段英文 "The task is... / Let me re-read... / I think...",
+    然后才切到用户语言(如中文)给出真正答案, 两者以换行分隔。
 
-    处理逻辑: 从开头扫描, 找到第一个"后面紧接非 ASCII 答案"的换行; 若换行前的前缀
-    以英文为主且含有自言自语特征词(we need to / the user asks / according to ...),
-    则把整段前缀(英文推理, 含其中可能嵌入的用户原话引用)删掉, 只保留非英文答案。
+    处理逻辑: 扫描所有换行位置, 取「之后内容以非 ASCII(中文等)开头」的**最后一个**位置;
+    若其前缀以英文为主且(含自言自语特征词 或 前缀足够长>150字), 则剥离整段前缀。
+    取最后一个而非第一个, 可覆盖中间夹杂短英文/空行的多段泄露。
 
     若整段几乎都是英文(用户用英文提问、正常英文回答)则不动, 避免误删。
     """
     if not text:
         return text
-    # 注: 不在此处对"整段是否英文"做早退。纯英文回答不含非 ASCII 文字块,
-    # 下面的循环自然找不到可剥离的目标, 不会误删。早退反而会让"英文推理 + 简短中文答案"
-    # 这类混合回复(英文占比高)漏网。
+    candidates = []
     for m in re.finditer(r'\n', text):
         after = text[m.end():]
-        # 换行后的内容确实以非 ASCII 文字(中文等)开头 => 视为答案起点
         if re.search(r'^[^\x00-\x7f]{4,}', after):
-            prefix = text[:m.start()]
-            if is_mostly_english(prefix) and STRIP_SELFTALK_RE.search(prefix):
-                answer = after.lstrip()
-                return answer if answer else text
-            # 前缀不像自言自语 => 不再往前找, 保守保留原文
-            break
+            candidates.append(m.start())
+    if not candidates:
+        return text
+    cut = candidates[-1]  # 最后一个"后面是中文答案"的换行
+    prefix = text[:cut]
+    if is_mostly_english(prefix) and (STRIP_SELFTALK_RE.search(prefix) or len(prefix) > 150):
+        answer = text[cut:].lstrip()
+        return answer if answer else text
     return text
 
 

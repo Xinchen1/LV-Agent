@@ -129,6 +129,9 @@ class OpenMythosAgent(AgentIntentMixin, AgentToolsMixin):
         self._last_matched_strategy_id: Optional[str] = None
         self._code_mode_override: bool = False
         self._last_training_episode: int = 0
+        # 一次性强制快路开关: run(fast=True) 的回合跳过记忆召回/规划/多轮循环, 单次 LLM 直接作答
+        self._force_fast_once: bool = False
+        self._last_user_task_raw: str = ""  # 本轮用户原话, 供语言兜底(_relang_if_needed)判定
 
         # 动态 token 统计（连接真实 LLM 调用）
         self.session_token_usage = {"total": 0, "stream": [], "last_call_tokens": 0}
@@ -323,7 +326,6 @@ class OpenMythosAgent(AgentIntentMixin, AgentToolsMixin):
                     loop_controller=None,
                     harness_kernel=self._harness_kernel,
                     per_turn_cache=self._tool_result_cache.store,
-                    interjection_provider=getattr(self, "krow", None),
                 )
                 _ready("reasoning")
             except Exception as e:
@@ -849,20 +851,6 @@ class OpenMythosAgent(AgentIntentMixin, AgentToolsMixin):
                 threading.Thread(target=_lazy_mcp_tools, daemon=True).start()
             except Exception as e:
                 print(_style(f"  mcp: failed ({e})", "2"))
-
-        # krow 平台接入(外部工作台): 原生点名注入 + 空闲轮询 + 防重复消费. config.krow.enabled 为假时 self.krow=None, 零影响.
-        self.krow = None
-        if getattr(self.config, "krow", None) and dict(self.config.krow).get("enabled"):
-            try:
-                from .krow import build_bridge
-                self.krow = build_bridge(self.config, mcp_manager=self.mcp_manager)
-                if self.krow is not None:
-                    print(_style(f"  krow: {', '.join(self.krow.status().get('sources', []))} (inject + poll)", "2"))
-                else:
-                    print(_style("  krow: enabled but no source (need KW_API_ENDPOINT/KW_WORKER_TOKEN or a krow MCP server)", "2"))
-            except Exception as e:
-                self.krow = None
-                print(_style(f"  krow: failed ({e})", "2"))
 
         print(_style(f"  tools: {', '.join(enabled_tools)}", "2"))
         # 确保所有内置工具已注册（idempotent）
@@ -1938,6 +1926,7 @@ class OpenMythosAgent(AgentIntentMixin, AgentToolsMixin):
             "Task routing (根据用户问题自行判断优先工具组合):",
             "- 写代码/调试/重构 → python_exec, bash_exec, file_ops; 思考中列算法步骤、边界情况。",
             "- 查资料/新闻/股价 → web_search; 优先官方来源(官网 > 新闻 > 社交媒体)。",
+            "- 打开网站/登录/在站内搜索/填表单/点击页面元素 → computer_use(真实浏览器操作), 不要用 web_search(只返回搜索摘要)。",
             "- 总结文档/写报告 → file_ops/read_web 拉取原文, 按 大纲→关键点→润色 三步组织。",
             "- 比较/评估/方案 → 收集多方信息后列出对比维度再给结论, 不要只给单一来源。",
             "",
@@ -3319,6 +3308,12 @@ class OpenMythosAgent(AgentIntentMixin, AgentToolsMixin):
             self._append_to_history(task, direct.get('final_answer', ''))
             return direct
 
+        # ── 一次性强制快路(run(fast=True)): 即时单轮问答, 跳过记忆召回与判定, 直接单次 LLM 作答 ──
+        _force_fast = bool(getattr(self, "_force_fast_once", False))
+        if _force_fast:
+            self._force_fast_once = False
+            self._status(stream_callback, "fast path · forced")
+
         # ===== 首次对话:强制极速 Turbo 模式 =====
         if mode == 'production' and is_session_first_turn and not has_persisted_history and self.config.fast_mode:
             self._status(stream_callback, "turbo · first turn")
@@ -3339,16 +3334,20 @@ class OpenMythosAgent(AgentIntentMixin, AgentToolsMixin):
             return result
 
         # Retrieve wiki memory context for this task (turbo mode skips on first turn / simple queries)
+        # 强制快路跳过记忆召回: 点名/回信是即时单轮, 记忆注入只加延迟不加质量
         memory_mode = "turbo" if self._is_simple_query(task) else ("deep" if self._is_complex_task(task) else "normal")
-        memory_context = self._get_memory_context(task, mode=memory_mode) if self._should_inject_memory(task) else ""
+        memory_context = (
+            "" if _force_fast
+            else (self._get_memory_context(task, mode=memory_mode) if self._should_inject_memory(task) else "")
+        )
         if memory_context:
             self._status(stream_callback, f"memory {len(memory_context)} chars")
 
         # Build short-term conversation history context
         history_context = self._format_history_context()
 
-        # Fast path for simple conversational queries
-        if mode == 'production' and self._is_simple_query(task):
+        # Fast path for simple conversational queries (forced = 即时回合, 不等简单判定)
+        if mode == 'production' and (_force_fast or self._is_simple_query(task)):
             self._status(stream_callback, "fast path")
             result = self._run_simple(
                 task,
@@ -3379,7 +3378,8 @@ class OpenMythosAgent(AgentIntentMixin, AgentToolsMixin):
         mode: str = 'production',
         stream_callback: Optional[callable] = None,
         token_callback: Optional[Callable[[int], None]] = None,
-        code_mode: bool = False
+        code_mode: bool = False,
+        fast: bool = False,
     ) -> Dict[str, Any]:
         """
         运行Agent(主入口)
@@ -3390,10 +3390,13 @@ class OpenMythosAgent(AgentIntentMixin, AgentToolsMixin):
             stream_callback: 可选的流式回调函数,接收 (kind, token) 参数
             token_callback: 可选的 token 用量回调函数,接收 (tokens) 参数
             code_mode: 强制启用编码模式(更激进的工程化工作流)
+            fast: 强制本回合走快路(单次 LLM 直接作答, 跳过记忆召回/规划/多轮循环). 每个 run() 入口按本参数重置, 不跨轮泄漏.
 
         Returns:
             包含完整轨迹和结果的字典
         """
+        # 强制快路开关: 入口即按本回合的 fast 重置(早退分支也不会把 True 留给下一回合)
+        self._force_fast_once = bool(fast)
         # 预处理已抽取为 _prepare_run_task():清缓存/轮次/延续/歧义补全.
         # 深循环已抽取为 _run_deep():规划 -> loops -> ExecutionEngine.
         # run() 只做路由:预处理 -> 特殊通道 -> 快路由 -> 深循环.
@@ -3407,6 +3410,7 @@ class OpenMythosAgent(AgentIntentMixin, AgentToolsMixin):
         self._status(stream_callback, f"task: {task[:80]}{'...' if len(task) > 80 else ''}")
         self._code_mode_override = code_mode
         self._current_task = task  # 用于后续 web_search query 锚定校正:避免模型把用户关键词"跑偏"改写
+        self._last_user_task_raw = task  # 语言兜底: 记录本轮用户原话
 
         # 特殊通道分发见 _dispatch_special_channels():guard -> skill -> deep-research.
         task, _special = self._dispatch_special_channels(
@@ -3430,15 +3434,41 @@ class OpenMythosAgent(AgentIntentMixin, AgentToolsMixin):
             token_callback=token_callback,
         )
         if _fast is not None:
-            return _fast
+            return self._relang_if_needed(self._last_user_task_raw, _fast, stream_callback, token_callback)
         _fast_cache = getattr(self, "_fast_route_cache", {}) or {}
         memory_context = _fast_cache.get("memory_context", "")
         history_context = _fast_cache.get("history_context", "")
 
-        return self._run_deep(
+        _deep = self._run_deep(
             task, mode, code_mode, memory_context, history_context,
             stream_callback=stream_callback, token_callback=token_callback,
         )
+        return self._relang_if_needed(self._last_user_task_raw, _deep, stream_callback, token_callback)
+
+    def _relang_if_needed(self, user_task: str, result: Dict[str, Any], stream_callback=None, token_callback=None) -> Dict[str, Any]:
+        """语言兜底: 用户中文提问但最终答案以英文为主 → 快路追问一次, 要求用中文重答.
+
+        只在答案有实质长度时触发(短答如 OK/Done 不算); 失败则原样返回, 零风险。
+        """
+        try:
+            from .response_filter import language_mismatch
+            fa = (result or {}).get("final_answer") or ""
+            if not isinstance(fa, str) or not language_mismatch(user_task, fa):
+                return result
+            self._status(stream_callback, "re-language → 中文")
+            retry = self._run_simple(
+                f"请用中文重新回答下面的问题(用户原话:{user_task[:200]})。只输出中文正文, 不要英文。",
+                memory_context="", history_context="",
+                stream_callback=stream_callback, token_callback=token_callback,
+            )
+            new_fa = (retry or {}).get("final_answer") or ""
+            if new_fa and not language_mismatch(user_task, new_fa):
+                out = dict(result)
+                out["final_answer"] = new_fa
+                return out
+        except Exception:
+            pass
+        return result
 
     def _plan_deep(self, task: str, mode: str, code_mode: bool,
                    stream_callback=None) -> Tuple[Any, str, int]:
@@ -3849,7 +3879,6 @@ class OpenMythosAgent(AgentIntentMixin, AgentToolsMixin):
             config=self.config,
             harness_kernel=self._harness_kernel,
             per_turn_cache=self._tool_result_cache.store,
-            interjection_provider=getattr(self, "krow", None),
         )
         exec_trace = engine.run(DirectPolicy(), direct_ctx)
         return {

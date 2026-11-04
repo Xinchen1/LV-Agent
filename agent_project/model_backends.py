@@ -271,6 +271,7 @@ Available tools (use the exact name):
 {TOOL_LIST}
 
 Guidelines:
+0. LANGUAGE (HARD RULE): Always reply in the SAME language the user wrote in — 中文问题必须用中文回答, English questions get English answers. Never switch to English for a Chinese question. Keep tool names/JSON/code in English; prose in the user's language.
 1. THINK deeply before acting.
 2. When uncertain, use tools to gather information.
 3. After receiving observation, analyze it and decide next step.
@@ -590,6 +591,7 @@ Available tools (use the exact name):
 {TOOL_LIST}
 
 Guidelines:
+0. LANGUAGE (HARD RULE): Always reply in the SAME language the user wrote in — 中文问题必须用中文回答, English questions get English answers. Never switch to English for a Chinese question. Keep tool names/JSON/code in English; prose in the user's language.
 1. THINK deeply before acting. Use your full reasoning capacity.
 2. When uncertain, use tools to gather information.
 3. After receiving observation, analyze it and decide next step.
