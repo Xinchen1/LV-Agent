@@ -11,6 +11,7 @@ import random
 import shutil
 import socket
 import subprocess
+import sys
 import threading
 import time
 from pathlib import Path
@@ -475,11 +476,41 @@ class McpManager:
             resolved.append(a)
         return resolved
 
+    @staticmethod
+    def _remote_wrapper_path() -> str:
+        """Absolute path to scripts/mcp_remote_wrapper.py (bridges mcp-remote → stdio)."""
+        return str(Path(__file__).resolve().parents[2] / "scripts" / "mcp_remote_wrapper.py")
+
+    @classmethod
+    def _expand_remote_cfg(cls, cfg: Dict[str, Any]) -> Dict[str, Any]:
+        """把 {url, headers?} 的远程 MCP 配置展开成 stdio command/args.
+
+        远程服务器(HTTP/SSE)经 mcp-remote 桥接成 stdio, 复用现有通路:
+          command = python3 scripts/mcp_remote_wrapper.py
+          args    = [url, --header "K: V", ...]
+        显式 command 的配置不受影响。
+        """
+        url = cfg.get("url")
+        if not url or cfg.get("command"):
+            return cfg
+        headers = cfg.get("headers") or {}
+        args = [str(url)]
+        for k, v in headers.items():
+            args += ["--header", f"{k}: {v}"]
+        wrapper = cls._remote_wrapper_path()
+        out = dict(cfg)
+        out["command"] = sys.executable or "python3"
+        out["args"] = [wrapper, *args]
+        out.setdefault("init_timeout", 180)  # 远程首连+OAuth 可能更久
+        out["_remote_url"] = str(url)
+        return out
+
     def _add_server_internal(self, name: str, cfg: Dict[str, Any], defer: bool = False) -> Optional[Any]:
         if not isinstance(cfg, dict):
             return None
         if not cfg.get("enabled", True):
             return None
+        cfg = self._expand_remote_cfg(cfg)
         command = cfg.get("command")
         if not command:
             return None

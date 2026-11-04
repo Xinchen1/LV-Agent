@@ -72,6 +72,13 @@ logging:
   max_loops: 16
 max_outer_loops: 2
 max_thinking_loops: 8
+# 个人助理模式: 开启后 CLI 用 PersonalAgent, 支持 /today /note /task /remind 等快捷命令与零LLM个人意图直达
+personal:
+  enabled: false
+  nickname: ""
+  default_city: ""
+  inject_context: true
+  show_shortcuts_in_help: true
 mcp:
   enabled: true
   servers:
@@ -86,6 +93,14 @@ mcp:
       init_timeout: 120
       timeout: 60
       use_pty: true
+    # 远程 MCP 示例: 有 url 时自动经 scripts/mcp_remote_wrapper.py + mcp-remote 桥接成 stdio
+    # my-remote:
+    #   enabled: true
+    #   url: https://mcp.example.com/mcp
+    #   headers:
+    #     Authorization: Bearer ${MY_MCP_TOKEN:-}
+    #   timeout: 60
+    #   init_timeout: 180
 
 memory:
   auto_extract_entities: true

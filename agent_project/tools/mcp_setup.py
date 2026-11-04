@@ -131,8 +131,22 @@ class McpAutoConfigurator:
         "GOOGLE_MAPS_API_KEY": re.compile(r"\bAIza[0-9A-Za-z_\-]{35}\b"),
     }
 
+    _URL_RE = re.compile(r"https?://[^\s\"'<>]+")
+
+    def _extract_url(self, request: str) -> Optional[str]:
+        """从自然语言里抓远程 MCP endpoint(形如 https://host/mcp 或 /sse)."""
+        m = self._URL_RE.search(request)
+        return m.group(0).rstrip(".,);。'\") ，。；：!！?？") if m else None
+
+    def _extract_bearer(self, request: str) -> Optional[str]:
+        """识别 'token xxx' / 'bearer xxx' / 'Authorization: Bearer xxx' 形式的凭据."""
+        m = re.search(r"(?:bearer|token|密钥|口令)\s+[:：]?\s*([A-Za-z0-9_\-\.]{8,})", request, re.IGNORECASE)
+        return m.group(1) if m else None
+
     def infer_server_type(self, request: str) -> Optional[str]:
         req_lower = request.lower()
+        if self._extract_url(request):
+            return "remote"
         for name, meta in self.KNOWN.items():
             for kw in meta["keywords"]:
                 if kw in req_lower:
@@ -164,6 +178,23 @@ class McpAutoConfigurator:
         return shutil.which(runtime) is not None
 
     def build_config(self, server_type: str, request: str = "") -> Optional[Dict[str, Any]]:
+        if server_type == "remote":
+            url = self._extract_url(request)
+            if not url:
+                return None
+            headers: Dict[str, str] = {}
+            token = self._extract_bearer(request)
+            if token:
+                headers["Authorization"] = f"Bearer {token}"
+            name_hint = re.sub(r"[^A-Za-z0-9_\-]", "_", url.split("//")[-1].split("/")[0]) or "remote"
+            return {
+                "enabled": True,
+                "url": url,
+                "headers": headers,
+                "timeout": 60,
+                "init_timeout": 180,
+                "_hint": name_hint,
+            }
         meta = self.KNOWN.get(server_type)
         if not meta:
             return None
@@ -212,12 +243,15 @@ class McpAutoConfigurator:
         if not server_type:
             return "", None
         config = self.build_config(server_type, request)
+        if server_type == "remote" and config:
+            return config.get("_hint") or "remote", config
         return server_type, config
 
     def test_config(
         self, name: str, config: Dict[str, Any]
     ) -> Tuple[bool, str, List[Dict[str, Any]]]:
         """Spin up the server, perform MCP handshake, and return discovered tools."""
+        config = McpManager._expand_remote_cfg(config)
         conn = McpServerConnection(
             name=name,
             command=config["command"],
@@ -247,7 +281,8 @@ class McpAutoConfigurator:
             raw = {}
         raw.setdefault("mcp", {"enabled": False, "servers": {}})
         raw["mcp"]["enabled"] = True
-        raw["mcp"]["servers"][name] = dict(config)
+        clean = {k: v for k, v in dict(config).items() if not k.startswith("_")}
+        raw["mcp"]["servers"][name] = clean
         path.write_text(yaml.dump(raw, default_flow_style=False, sort_keys=False), encoding="utf-8")
 
 
@@ -347,7 +382,7 @@ class McpConfiguratorTool(BaseTool):
                         output="",
                         error=(
                             f"Could not infer MCP server from request. "
-                            f"Known servers: {known}. "
+                            f"Known servers: {known}, or paste a remote URL (https://…/mcp). "
                             f"You can also provide explicit 'command' and 'args'."
                         ),
                     )
