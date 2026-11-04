@@ -175,6 +175,14 @@ class MemoryConfig(BaseModel):
     sqlite_session_path: str = "./data/sessions.db"
     importance_threshold: float = 0.45  # 记忆整合: 低于此重要性的交互不进长期记忆
     max_facts_per_turn: int = 5         # 每轮最多提取写入长期记忆的关键事实数
+    # 前瞻记忆(承诺/待办): 不衰减, 到期触发召回
+    prospective_memory: bool = True
+    prospective_path: str = "./data/prospective.json"
+    # 夜间重整理: 每天一次后台合并重复/检测冲突/清理过期(白天轻写入, 夜里重整理)
+    nightly_consolidation: bool = True
+    nightly_state_path: str = "./data/nightly_state.json"
+    # 记忆主权: 用户可查看/编辑/删除/导出自己的记忆
+    memory_governance: bool = True
     # 向量语义召回: 任一 OpenAI-compatible /v1/embeddings 端点(Ollama 即可),
     # 失败自动熔断退回词面匹配, 不阻塞主流程。
     embedding_enabled: bool = True
@@ -200,6 +208,24 @@ class LoggingConfig(BaseModel):
     console: bool = False
     rich_markup: bool = True
     output_mode: str = "auto"  # "auto" | "rich" | "plain" | "json"
+
+
+class PersonalConfig(BaseModel):
+    """个人助理(Personal Agent)模式开关与人格设定。
+
+    enabled=True 时, 各入口通过 agent_factory.create_agent() 构造
+    PersonalAgent(而非 OpenMythosAgent), 获得个人快捷命令与零LLM个人意图直达。
+    """
+
+    enabled: bool = False
+    # 称呼(注入 system prompt, 让回答带个人色彩; 空=不加)
+    nickname: str = ""
+    # 默认城市(出门助手查天气用, 空=回落到 personal_profile.home_address)
+    default_city: str = ""
+    # 是否把个人偏好注入 prompt 上下文(时区/货币/作息/称呼)
+    inject_context: bool = True
+    # 命令行 /help 是否展示个人快捷命令
+    show_shortcuts_in_help: bool = True
 
 
 class HealthConfig(BaseModel):
@@ -262,6 +288,7 @@ class HarnessConfig(BaseModel):
     max_tokens: Optional[int] = None
     max_tool_calls: Optional[int] = None
     max_model_retries: int = 3      # 模型调用失败重试次数
+    slow_hint_seconds: int = 45     # 无任何输出超过该秒数时打印"后端思考中"提示(thinking 模型首 token 常慢)
     verify_final_answer: bool = True   # 最终答案 LLM 核验(准确)
     max_verification_rounds: int = 2   # 核验-修正轮数
     converge_on_stable: bool = True    # 连续两次核验结果一致则提前收敛(高效)
@@ -367,11 +394,10 @@ class AgentConfig(BaseModel):
     self_correction: SelfCorrectionConfig = SelfCorrectionConfig()
     harness: HarnessConfig = HarnessConfig()
     health: HealthConfig = HealthConfig()
+    personal: PersonalConfig = PersonalConfig()
     execution: ExecutionConfig = ExecutionConfig()
     research: ResearchConfig = ResearchConfig()
     mcp: Dict[str, Any] = Field(default_factory=lambda: {"enabled": False, "servers": {}})
-    # krow 平台接入(外部工作台): 原生点名注入 + 空闲轮询 + 防重复消费. 缺省关闭, 键见 agent_project/krow/bridge.py.
-    krow: Dict[str, Any] = Field(default_factory=lambda: {"enabled": False})
     display: Dict[str, Any] = Field(
         default_factory=dict,
         description="UI/CLI display and theme settings",
@@ -483,7 +509,7 @@ def load_config(config_path: str = "config.yaml") -> AgentConfig:
     # 避免仓库自带的平铺 config.yaml 被静默忽略(此前 bug: backend/deepseek 全丢)。
     agent_config = raw_config.get('agent')
     if agent_config is None:
-        _section_keys = {'experience', 'strategies', 'logging', 'tools', 'mcp', 'krow', 'display'}
+        _section_keys = {'experience', 'strategies', 'logging', 'tools', 'mcp', 'personal', 'display'}
         agent_config = {k: v for k, v in raw_config.items() if k not in _section_keys}
     elif not isinstance(agent_config, dict):
         agent_config = {}
@@ -496,13 +522,13 @@ def load_config(config_path: str = "config.yaml") -> AgentConfig:
         'logging': raw_config.get('logging', {}),
         'tools': raw_config.get('tools', {}),
         'mcp': raw_config.get('mcp', {}),
-        'krow': raw_config.get('krow', {}),
+        'personal': raw_config.get('personal', {}),
         'display': raw_config.get('display', {}),
     }
 
     merged = {**agent_config, **top_level}
-    # 兼容两种布局: 顶层 tools/logging/mcp/krow/display 若为空 dict, 不覆盖 agent 内部已配置的同名段
-    for key in ('tools', 'logging', 'mcp', 'krow', 'experience', 'strategies', 'display'):
+    # 兼容两种布局: 顶层 tools/logging/mcp/personal/display 若为空 dict, 不覆盖 agent 内部已配置的同名段
+    for key in ('tools', 'logging', 'mcp', 'personal', 'experience', 'strategies', 'display'):
         if not raw_config.get(key) and key in agent_config and agent_config.get(key):
             merged[key] = agent_config[key]
 

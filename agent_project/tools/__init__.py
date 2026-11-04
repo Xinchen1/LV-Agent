@@ -7,6 +7,7 @@ from abc import ABC, abstractmethod
 from typing import Any, Dict, List, Optional
 
 import json
+import re
 from pydantic import BaseModel, Field
 
 
@@ -177,7 +178,8 @@ TASK_TOOL_HINTS = [
     (("github", "issue", "pr", "repo"), {"github_search"}),
     (("pdf", "论文", "paper"), {"pdf_tool"}),
     (("数据库", "sql", "database", "表结构"), {"database"}),
-    (("网页", "打开链接", "网址", "url", "http"), {"read_web", "browser"}),
+    (("网页", "打开链接", "网址", "url", "http", "打开网站", "打开网页", "进入网站"), {"read_web", "computer_use"}),
+    (("浏览器", "browser", "登录", "登陆", "填表单", "点击", "网页操作", "browser-use", "computer use", "computer_use", "自动化浏览", "抓取页面", "scrape site"), {"computer_use"}),
     (("api", "接口", "http请求", "webhook"), {"api_call"}),
     (("进程", "process", "后台任务"), {"process_manager"}),
     (("mcp",), {"mcp_setup"}),
@@ -238,6 +240,13 @@ def select_tools_for_task(task: str, all_tools: Dict[str, str]) -> Dict[str, str
             # 关键词命中时去掉 browser，确保只保留 web_search 等检索工具
             filtered = {n for n in names if n not in ("browser", "playwright_browser")}
             want |= (filtered & set(all_tools))
+    # 特殊规则: "打开XX"且 XX 像网站(域名/知名站名/含http) → 必须挂 computer_use, 让模型用真实浏览器打开
+    _SITE_HINT_RE = re.compile(
+        r"(https?://|www\.|\.com|\.cn|\.io|\.org|\.net|百度|淘宝|京东|知乎|微博|微信|B站|哔哩|github|谷歌|google|bing|网页|网站)",
+        re.IGNORECASE,
+    )
+    if "computer_use" in all_tools and re.search(r"打开|进入|登上|上一下", tl) and _SITE_HINT_RE.search(tl):
+        want.add("computer_use")
     # 去重: 若 file_ops 已入选，隐藏易幻觉的 mcp_filesystem_*（解析层已映射到 file_ops）
     if "file_ops" in want:
         want = {n for n in want if not n.startswith("mcp_filesystem")}
@@ -296,6 +305,7 @@ def register_builtin_tools() -> None:
     from .file_ops import FileOpsTool
     from .api_call import ApiCallTool
     from .playwright_browser import PlaywrightBrowserTool
+    from .computer_use_tool import ComputerUseTool  # noqa: F401
     from .git_ops import GitTool
     from .database import DatabaseTool
     from .github_search import GitHubSearchTool
@@ -323,6 +333,7 @@ def register_builtin_tools() -> None:
         FileOpsTool(),
         ApiCallTool(),
         PlaywrightBrowserTool(),
+        ComputerUseTool(),
         GitTool(),
         DatabaseTool(),
         BashExecTool(),
@@ -357,6 +368,7 @@ from .python_exec import PythonExecTool  # noqa: E402
 from .file_ops import FileOpsTool  # noqa: E402
 from .api_call import ApiCallTool  # noqa: E402
 from .playwright_browser import PlaywrightBrowserTool  # noqa: E402
+from .computer_use_tool import ComputerUseTool  # noqa: E402,F401
 from .git_ops import GitTool  # noqa: E402
 from .database import DatabaseTool  # noqa: E402
 from .github_search import GitHubSearchTool  # noqa: E402
