@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LV Agent — Terminal-native intelligence. Deep thinking, real tools.</title>
+  <meta name="description" content="LV Agent — a terminal-native agent framework. Multi-turn reasoning, native tool use, long-range memory. A work of Cleveris Research." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <!-- SVG pencil-sketch filter definitions (hidden) -->
+  <svg class="filter-defs" aria-hidden="true" width="0" height="0">
+    <defs>
+      <filter id="pencil" x="0%" y="0%" width="100%" height="100%" color-interpolation-filters="sRGB">
+        <feColorMatrix type="saturate" values="0" result="gray"/>
+        <feComponentTransfer in="gray" result="contrast">
+          <feFuncR type="linear" slope="1.55" intercept="-0.28"/>
+          <feFuncG type="linear" slope="1.55" intercept="-0.28"/>
+          <feFuncB type="linear" slope="1.55" intercept="-0.28"/>
+        </feComponentTransfer>
+        <feConvolveMatrix in="gray" order="3" preserveAlpha="true"
+          kernelMatrix="-1 -1 -1 -1 8 -1 -1 -1 -1" result="edges"/>
+        <feComponentTransfer in="edges" result="edgesInv">
+          <feFuncR type="table" tableValues="1.0 0.0"/>
+          <feFuncG type="table" tableValues="1.0 0.0"/>
+          <feFuncB type="table" tableValues="1.0 0.0"/>
+        </feComponentTransfer>
+        <feTurbulence type="fractalNoise" baseFrequency="0.012 0.9" numOctaves="2" seed="7" result="noise"/>
+        <feColorMatrix in="noise" type="matrix"
+          values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0.10 0" result="grain"/>
+        <feBlend in="edgesInv" in2="contrast" mode="multiply" result="sketch"/>
+        <feComposite in="grain" in2="sketch" operator="over" result="grained"/>
+        <feComponentTransfer in="grained" result="final">
+          <feFuncR type="linear" slope="1.08" intercept="-0.04"/>
+          <feFuncG type="linear" slope="1.08" intercept="-0.04"/>
+          <feFuncB type="linear" slope="1.08" intercept="-0.04"/>
+        </feComponentTransfer>
+      </filter>
+      <filter id="pencil-soft" x="0%" y="0%" width="100%" height="100%" color-interpolation-filters="sRGB">
+        <feColorMatrix type="saturate" values="0" result="gray"/>
+        <feComponentTransfer in="gray" result="contrast">
+          <feFuncR type="linear" slope="1.3" intercept="-0.15"/>
+          <feFuncG type="linear" slope="1.3" intercept="-0.15"/>
+          <feFuncB type="linear" slope="1.3" intercept="-0.15"/>
+        </feComponentTransfer>
+        <feTurbulence type="fractalNoise" baseFrequency="0.014 0.8" numOctaves="2" seed="3" result="noise"/>
+        <feColorMatrix in="noise" type="matrix"
+          values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0.07 0" result="grain"/>
+        <feComposite in="grain" in2="contrast" operator="over"/>
+      </filter>
+    </defs>
+  </svg>
+
+  <!-- Top bar -->
+  <header class="topbar">
+    <a class="wordmark" href="#top">
+      <span class="wm-mark">LV</span>
+      <span class="wm-text">LV&nbsp;Agent</span>
+    </a>
+    <nav class="topnav">
+      <a href="#features">Features</a>
+      <a href="#smarter">Smarter</a>
+      <a href="#download">Download</a>
+      <a href="#web">Web</a>
+      <a href="#faq">FAQ</a>
+      <a href="#colophon">Colophon</a>
+    </nav>
+    <span class="topbar-meta">V1.1.0 · macOS / Windows · Cleveris Research</span>
+    <a class="lang-btn" href="index.html">中文</a>
+  </header>
+
+  <!-- Banner -->
+  <section class="banner" id="top">
+    <div class="banner-inner">
+    <div class="banner-overlay">
+      <div class="banner-label">
+        <span class="label-rule"></span>
+        <span>LV Agent &nbsp;—&nbsp; Terminal-native intelligence</span>
+      </div>
+      <h1 class="banner-title">
+        Deep thinking,<br/>
+        real tools,<br/>
+        in your <em>terminal</em>.
+      </h1>
+      <p class="banner-sub">LV Agent — a terminal-native agent framework with multi-turn reasoning, 19+ tools, and long-range memory. A work of Cleveris Research.</p>
+      <div class="banner-cta">
+        <a class="btn btn-primary" href="#download">Download v1.1.0</a>
+        <a class="btn btn-ghost" href="https://lv-agent-web.onrender.com/" rel="noopener">Try Web Edition ↗</a>
+      </div>
+    </div>
+    <div class="banner-terminal">
+      <div class="term-titlebar">
+        <span class="term-dot red"></span>
+        <span class="term-dot yellow"></span>
+        <span class="term-dot green"></span>
+        <span class="term-title">lv — 120×40 — LV Agent</span>
+      </div>
+      <div class="term-body">
+        <div class="term-line"><span class="term-prompt">~/lv-agent</span> <span class="term-sym">$</span> lv</div>
+        <div class="term-line term-dim">LV Agent v1.1.0 · Harness kernel · 19 tools loaded</div>
+        <div class="term-line term-dim">DeepSeek-V4-Flash · workspace: ~/projects</div>
+        <div class="term-line"><span class="term-bracket">›</span> Search Python 3.13 new features and generate a PDF report</div>
+        <div class="term-line term-agent"><span class="term-tag">thinking</span> I'll search for Python 3.13 features, then use pdf_tool to generate a report.</div>
+        <div class="term-line term-agent"><span class="term-tag">tool</span> web_search(query="Python 3.13 release notes")</div>
+        <div class="term-line term-out">→ 8 results · top: python.org/downloads/release/python-3130</div>
+        <div class="term-line term-agent"><span class="term-tag">tool</span> pdf_tool(content="# Python 3.13 New Features...", path="report.pdf")</div>
+        <div class="term-line term-out">→ PDF generated: report.pdf · 2908 bytes</div>
+        <div class="term-line term-agent"><span class="term-tag">done</span> ✅ Report saved to ~/projects/report.pdf</div>
+        <div class="term-line"><span class="term-prompt">~/lv-agent</span> <span class="term-sym">$</span> <span class="term-cursor">▋</span></div>
+      </div>
+    </div>
+    </div>
+  </section>
+
+  <!-- Manifesto -->
+  <section class="manifesto reveal">
+    <div class="section-head">
+      <span class="section-num">§ 01</span>
+      <span class="section-label">Manifesto</span>
+    </div>
+    <div class="manifesto-body">
+      <div class="manifesto-text">
+        <p class="lede">
+          We treat <em>lines</em> as hypotheses and <em>tool calls</em> as measurements.
+          Reasoning is not decoration of action — it <em>is</em> action, made visible at the speed of thought.
+        </p>
+        <p class="body">
+          LV Agent is built on a Harness micro-kernel inspired by the Turing machine. It runs multi-turn LLM calls inside a tool loop with self-correction: simple questions need few turns, complex ones need many. A sketchbook is a research instrument — so is a terminal. A readable sketch beats a merely admirable render.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Features -->
+  <section class="features" id="features">
+    <div class="section-head reveal">
+      <span class="section-num">§ 02</span>
+      <span class="section-label">Features</span>
+      <span class="section-tail">Four plates of the same instrument</span>
+    </div>
+    <div class="feature-grid">
+      <article class="feature reveal">
+        <div class="feat-img-wrap"><img class="study-img" src="assets/hand-1.png" alt="" /></div>
+        <div class="feat-body">
+          <span class="fig-tag">FIG. II</span>
+          <h3>Reasoning &amp; Planning</h3>
+          <p>Multi-strategy reasoning — CoT / ReAct / Verify, with MCTS planning. Adaptive loop control: fewer turns for simple questions, more for complex ones.</p>
+          <ul class="feat-points">
+            <li>Sequential · parallel · hierarchical · adaptive</li>
+            <li>Self-correction via quality evaluation</li>
+            <li>Auto-tuning parameters per task</li>
+          </ul>
+        </div>
+      </article>
+      <article class="feature reveal">
+        <div class="feat-img-wrap"><img class="study-img" src="assets/hand-2.png" alt="" /></div>
+        <div class="feat-body">
+          <span class="fig-tag">FIG. III</span>
+          <h3>Native Tool Chain</h3>
+          <p>Web search with multi-query fusion, full filesystem access, Python &amp; Bash execution with timeout isolation, plus GitHub, PDF, weather, fetch.</p>
+          <ul class="feat-points">
+            <li>Read / write / grep / glob across folders</li>
+            <li>Pipes, redirection, &amp;&amp; / ||, env passing</li>
+            <li>Standalone Telegram bot integration</li>
+          </ul>
+        </div>
+      </article>
+      <article class="feature reveal">
+        <div class="feat-img-wrap"><img class="study-img" src="assets/hand-3.png" alt="" /></div>
+        <div class="feat-body">
+          <span class="fig-tag">FIG. IV</span>
+          <h3>Memory &amp; Context</h3>
+          <p>Holographic memory: knowledge graph for persistent facts, vector experience memory across sessions, and learning skills extracted from conversations.</p>
+          <ul class="feat-points">
+            <li>Entity-relation long-term storage</li>
+            <li>Cross-session similarity retrieval</li>
+            <li>Auto context compression, 512-token budget</li>
+          </ul>
+        </div>
+      </article>
+      <article class="feature reveal">
+        <div class="feat-img-wrap"><img class="study-img" src="assets/hand-4.png" alt="" /></div>
+        <div class="feat-body">
+          <span class="fig-tag">FIG. V</span>
+          <h3>Harness Runtime</h3>
+          <p>Traceable and replayable event-sourced execution. SQLite session persistence, dual token/time budget, checkpoint recovery, and hot-swappable modules.</p>
+          <ul class="feat-points">
+            <li>Confirmation tool for dangerous ops</li>
+            <li>Checkpoint &amp; resume on interruption</li>
+            <li>Hot-swap with rollback support</li>
+          </ul>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <!-- Smarter -->
+  <section class="smarter reveal" id="smarter">
+    <div class="section-head reveal">
+      <span class="section-num">§ 03</span>
+      <span class="section-label">Smarter</span>
+      <span class="section-tail">v1.1.0 · Intelligence polish</span>
+    </div>
+    <div class="smarter-grid">
+      <article class="feature reveal">
+        <div class="feat-body">
+          <span class="fig-tag">NEW</span>
+          <h3>Auto Tool Routing</h3>
+          <p>Repeated tool hallucinations are corrected at parse time: MCP filesystem calls transparently map to native file ops, browser attempts fall back to web search. Fewer dead loops, faster responses.</p>
+          <ul class="feat-points">
+            <li>mcp_filesystem_* → file_ops / search_files</li>
+            <li>Browser → web_search fallback</li>
+            <li>Generic queries auto-anchored to entity domain</li>
+          </ul>
+        </div>
+      </article>
+      <article class="feature reveal">
+        <div class="feat-body">
+          <span class="fig-tag">NEW</span>
+          <h3>Coherent Context Anchoring</h3>
+          <p>Long conversations keep the latest tool results anchored at the tail of the dialogue, compressing history while preserving the most recent tool results — so "search → result → conclusion" never breaks.</p>
+          <ul class="feat-points">
+            <li>Tool results anchored to recent turns</li>
+            <li>Compression preserves last observations</li>
+            <li>Transient answer emitted after tool use</li>
+          </ul>
+        </div>
+      </article>
+      <article class="feature reveal">
+        <div class="feat-body">
+          <span class="fig-tag">NEW</span>
+          <h3>Faster Convergence</h3>
+          <p>Repeated observations fold into a single anchor point; tool failures auto-switch paths. Fewer wasted turns, verifiable conclusions arrive sooner on complex tasks.</p>
+          <ul class="feat-points">
+            <li>Failed tools auto-fallback</li>
+            <li>Duplicate results deduplicated &amp; folded</li>
+            <li>Budget-aware early convergence</li>
+          </ul>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <!-- Download -->
+  <section class="download reveal" id="download">
+    <div class="download-veil"></div>
+    <div class="section-head reveal">
+      <span class="section-num">§ 04</span>
+      <span class="section-label">Download</span>
+      <span class="section-tail">v1.1.0 · macOS / Windows</span>
+    </div>
+    <div class="dl-grid">
+      <a class="dl-card" href="https://github.com/Xinchen1/LV-Agent/releases/download/v1.1.0/LV.Agent-1.1.0-arm64.dmg">
+        <div class="dl-head"><span class="dl-tag">Recommended</span><span class="dl-arch">arm64</span></div>
+        <h3>macOS</h3>
+        <div class="dl-meta">Apple Silicon · DMG · 97 MB</div>
+        <div class="dl-cta">Download DMG →</div>
+      </a>
+      <a class="dl-card alt" href="https://github.com/Xinchen1/LV-Agent/releases/download/v1.1.0/LV.Agent-1.1.0-arm64-mac.zip">
+        <div class="dl-head"><span class="dl-tag ghost">Portable</span><span class="dl-arch">arm64</span></div>
+        <h3>macOS ZIP</h3>
+        <div class="dl-meta">Apple Silicon · ZIP · 92 MB</div>
+        <div class="dl-cta">Download ZIP →</div>
+      </a>
+      <a class="dl-card" href="https://github.com/Xinchen1/LV-Agent/releases/download/v1.1.0/LV.Agent-1.1.0-win.zip">
+        <div class="dl-head"><span class="dl-tag">No install</span><span class="dl-arch">x64</span></div>
+        <h3>Windows</h3>
+        <div class="dl-meta">Windows 10/11 · ZIP · 107 MB</div>
+        <div class="dl-cta">Download ZIP →</div>
+      </a>
+      <a class="dl-card alt" href="https://github.com/Xinchen1/LV-Agent/releases/tag/v1.1.0">
+        <div class="dl-head"><span class="dl-tag ghost">All</span><span class="dl-arch">GitHub</span></div>
+        <h3>Releases</h3>
+        <div class="dl-meta">Previous versions · Source · Checksums</div>
+        <div class="dl-cta">View all →</div>
+      </a>
+    </div>
+    <p class="dl-note">
+      Current builds are unsigned. On macOS, if blocked on first open, go to "System Settings → Privacy &amp; Security" and allow; on Windows, extract and run <code>LV Agent.exe</code>. Bot/tool features require Python 3 and corresponding dependencies installed locally.
+    </p>
+  </section>
+
+  <!-- Web Edition -->
+  <section class="web-edition reveal" id="web">
+    <div class="section-head reveal">
+      <span class="section-num">§ 05</span>
+      <span class="section-label">Web Edition</span>
+      <span class="section-tail">Run in your browser</span>
+    </div>
+    <div class="web-intro">
+      <p class="body">No installation required — open your browser and experience LV Agent's core capabilities: multi-turn reasoning, tool use, and real-time streaming output.</p>
+    </div>
+    <div class="web-grid">
+      <article class="web-card">
+        <span class="web-icon">△</span>
+        <h3>Instant Chat</h3>
+        <p>No dependencies to install — just open the page and start talking to LV Agent. Model and tool chain auto-configured.</p>
+      </article>
+      <article class="web-card">
+        <span class="web-icon">○</span>
+        <h3>Tool Use</h3>
+        <p>Web search, file I/O, PDF generation, code execution — all tools available in the browser, with downloadable artifacts.</p>
+      </article>
+      <article class="web-card">
+        <span class="web-icon">□</span>
+        <h3>Real-time Streaming</h3>
+        <p>Thinking process, tool calls, and intermediate results stream in real time. Every reasoning step is visible and traceable.</p>
+      </article>
+      <article class="web-card">
+        <span class="web-icon">◇</span>
+        <h3>Session Management</h3>
+        <p>Switch between sessions, review history, and download workspace artifacts with one click. Seamless across devices.</p>
+      </article>
+    </div>
+    <div class="web-cta">
+      <a class="btn btn-primary" href="https://lv-agent-web.onrender.com/" rel="noopener">Launch Web Edition ↗</a>
+    </div>
+  </section>
+
+  <!-- Quick Start -->
+  <section class="quickstart reveal" id="quickstart">
+    <div class="section-head reveal">
+      <span class="section-num">§ 06</span>
+      <span class="section-label">Quick Start</span>
+      <span class="section-tail">Three steps</span>
+    </div>
+    <div class="qs-grid">
+      <div class="qs-step">
+        <span class="qs-num">STEP 01</span>
+        <h3>Install</h3>
+        <div class="qs-code">
+          <code><span class="qs-comment"># Terminal edition</span></code>
+          <code>pip install lv-agent</code>
+          <code><span class="qs-comment"># Or download desktop DMG</span></code>
+        </div>
+        <p class="qs-note">Supports macOS (arm64) and Windows (x64).</p>
+      </div>
+      <div class="qs-step">
+        <span class="qs-num">STEP 02</span>
+        <h3>Configure</h3>
+        <div class="qs-code">
+          <code><span class="qs-comment"># Set API Key</span></code>
+          <code>export LV_API_KEY="sk-..."</code>
+        </div>
+        <p class="qs-note">First run auto-creates <code>~/.lv-agent/config.yaml</code>.</p>
+      </div>
+      <div class="qs-step">
+        <span class="qs-num">STEP 03</span>
+        <h3>Run</h3>
+        <div class="qs-code">
+          <code>lv</code>
+          <code><span class="qs-comment"># Launch interactive terminal</span></code>
+        </div>
+        <p class="qs-note">Type a question to begin, <code>/help</code> for commands.</p>
+      </div>
+    </div>
+    <div class="qs-tips">
+      <div class="qs-tip">
+        <span class="qs-tip-label">Tip</span>
+        <p>The web edition needs no setup — just visit <a href="https://lv-agent-web.onrender.com/" rel="noopener">lv-agent-web.onrender.com</a> to start.</p>
+      </div>
+      <div class="qs-tip">
+        <span class="qs-tip-label">Docs</span>
+        <p>Full documentation and API reference at <a href="https://github.com/Xinchen1/LV-Agent" target="_blank" rel="noopener">GitHub</a>.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- FAQ -->
+  <section class="faq reveal" id="faq">
+    <div class="section-head reveal">
+      <span class="section-num">§ 07</span>
+      <span class="section-label">FAQ</span>
+      <span class="section-tail">Frequently asked</span>
+    </div>
+    <div class="faq-list">
+      <details class="faq-item">
+        <summary>Which models does LV Agent support?</summary>
+        <p>Default config uses DeepSeek-V4-Flash. Also supports OpenAI, Anthropic, Google Gemini, and other mainstream models — switch in <code>config.yaml</code>.</p>
+      </details>
+      <details class="faq-item">
+        <summary>How do I configure the API Key?</summary>
+        <p>Pass it via the <code>LV_API_KEY</code> environment variable, or write it to <code>~/.lv-agent/config.yaml</code>. The key is stored locally only and never uploaded to any server.</p>
+      </details>
+      <details class="faq-item">
+        <summary>What's the difference between the web and terminal editions?</summary>
+        <p>The terminal edition provides the full 19+ tool chain, local filesystem access, and desktop integration. The web edition runs in the browser, supporting core reasoning and tool use — ideal for quick trials and cross-device usage. See the comparison below.</p>
+      </details>
+      <details class="faq-item">
+        <summary>Is my data uploaded to a server?</summary>
+        <p>No. LV Agent runs locally; conversations and tool calls go directly to your configured LLM API. Your code, files, and data never pass through LV Agent's servers.</p>
+      </details>
+      <details class="faq-item">
+        <summary>Which operating systems are supported?</summary>
+        <p>macOS (Apple Silicon arm64) and Windows 10/11 (x64). Linux can use the terminal edition via <code>pip install lv-agent</code>. The web edition works in any modern browser.</p>
+      </details>
+      <details class="faq-item">
+        <summary>How can I contribute or report issues?</summary>
+        <p>Welcome to submit Issues or Pull Requests on <a href="https://github.com/Xinchen1/LV-Agent" target="_blank" rel="noopener">GitHub</a>. Please follow the project's code style and testing conventions.</p>
+      </details>
+    </div>
+  </section>
+
+  <!-- Edition comparison -->
+  <section class="compare reveal" id="editions">
+    <div class="section-head reveal">
+      <span class="section-num">§ 08</span>
+      <span class="section-label">Editions</span>
+      <span class="section-tail">Terminal vs Web</span>
+    </div>
+    <div class="cmp-table">
+      <div class="cmp-row cmp-head">
+        <span>Feature</span>
+        <span>Terminal</span>
+        <span>Web</span>
+      </div>
+      <div class="cmp-row">
+        <span class="cmp-feat">Multi-turn reasoning &amp; planning</span>
+        <span class="yes">✓ Full</span>
+        <span class="yes">✓ Full</span>
+      </div>
+      <div class="cmp-row">
+        <span class="cmp-feat">Tool chain (19+ tools)</span>
+        <span class="yes">✓ All</span>
+        <span class="lim">Core subset</span>
+      </div>
+      <div class="cmp-row">
+        <span class="cmp-feat">Local filesystem access</span>
+        <span class="yes">✓ Full</span>
+        <span class="lim">Workspace sandbox</span>
+      </div>
+      <div class="cmp-row">
+        <span class="cmp-feat">Code execution (Python/Bash)</span>
+        <span class="yes">✓ Native</span>
+        <span class="lim">Restricted env</span>
+      </div>
+      <div class="cmp-row">
+        <span class="cmp-feat">PDF generation &amp; download</span>
+        <span class="yes">✓</span>
+        <span class="yes">✓</span>
+      </div>
+      <div class="cmp-row">
+        <span class="cmp-feat">Long-range memory (knowledge graph)</span>
+        <span class="yes">✓</span>
+        <span class="lim">Within session</span>
+      </div>
+      <div class="cmp-row">
+        <span class="cmp-feat">Desktop integration (notifications/shortcuts)</span>
+        <span class="yes">✓</span>
+        <span class="no">—</span>
+      </div>
+      <div class="cmp-row">
+        <span class="cmp-feat">No installation</span>
+        <span class="no">—</span>
+        <span class="yes">✓</span>
+      </div>
+      <div class="cmp-row">
+        <span class="cmp-feat">Cross-device usage</span>
+        <span class="lim">Needs config sync</span>
+        <span class="yes">✓ Out of the box</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- Colophon -->
+  <footer class="colophon" id="colophon">
+    <div class="colo-top">
+      <div class="colo-mark">
+        <span class="wm-mark big">LV</span>
+        <div>
+          <div class="colo-name">LV Agent</div>
+          <div class="colo-sub">Cleveris Research</div>
+        </div>
+      </div>
+      <div class="colo-cols">
+        <div class="colo-col">
+          <span class="colo-h">Product</span>
+          <a href="#features">Features</a>
+          <a href="#smarter">Smarter</a>
+          <a href="#download">Download</a>
+        </div>
+        <div class="colo-col">
+          <span class="colo-h">Resources</span>
+          <a href="https://github.com/Xinchen1/LV-Agent" target="_blank" rel="noopener">GitHub</a>
+          <a href="https://github.com/Xinchen1/LV-Agent/releases" target="_blank" rel="noopener">Releases</a>
+        </div>
+        <div class="colo-col">
+          <span class="colo-h">Version</span>
+          <span>v1.1.0</span>
+          <span>macOS / Windows</span>
+        </div>
+      </div>
+    </div>
+    <div class="colo-rule"></div>
+    <div class="colo-bottom">
+      <span>© 2026 Cleveris Research</span>
+      <span class="signature">Terminal-native intelligence · Deep thinking, real tools.</span>
+    </div>
+  </footer>
+
+  <script src="script.js"></script>
+</body>
+</html>

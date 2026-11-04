@@ -65,9 +65,12 @@
       <a href="#features">特点</a>
       <a href="#smarter">更智能</a>
       <a href="#download">下载</a>
+      <a href="#web">网页版</a>
+      <a href="#faq">FAQ</a>
       <a href="#colophon">版志</a>
     </nav>
     <span class="topbar-meta">V1.1.0 · macOS / Windows · Cleveris Research</span>
+    <a class="lang-btn" href="index.en.html">EN</a>
   </header>
 
   <!-- Banner -->
@@ -279,6 +282,188 @@
     <p class="dl-note">
       当前构建未签名。macOS 首次打开如被拦截，请在“系统设置 → 隐私与安全性”中允许；Windows 解压后运行 <code>LV Agent.exe</code>。使用机器人/工具功能需要本机已安装 Python 3 及对应依赖。
     </p>
+  </section>
+
+  <!-- Web Edition -->
+  <section class="web-edition reveal" id="web">
+    <div class="section-head reveal">
+      <span class="section-num">§ 05</span>
+      <span class="section-label">网页版</span>
+      <span class="section-tail">浏览器中即可运行</span>
+    </div>
+    <div class="web-intro">
+      <p class="body">无需安装，打开浏览器即可体验 LV Agent 的核心能力 — 多轮推理、工具调用、实时流式输出。</p>
+    </div>
+    <div class="web-grid">
+      <article class="web-card">
+        <span class="web-icon">△</span>
+        <h3>即时对话</h3>
+        <p>无需安装任何依赖，打开网页即可开始与 LV Agent 对话。自动配置模型与工具链。</p>
+      </article>
+      <article class="web-card">
+        <span class="web-icon">○</span>
+        <h3>工具调用</h3>
+        <p>网页搜索、文件读写、PDF 生成、代码执行 — 全部工具在浏览器端可用，产物可下载。</p>
+      </article>
+      <article class="web-card">
+        <span class="web-icon">□</span>
+        <h3>实时流式</h3>
+        <p>思考过程、工具调用、中间结果实时流式展示。每一步推理都可见、可追溯。</p>
+      </article>
+      <article class="web-card">
+        <span class="web-icon">◇</span>
+        <h3>会话管理</h3>
+        <p>多会话切换、历史记录回溯、工作区产物一键下载。跨设备无缝衔接。</p>
+      </article>
+    </div>
+    <div class="web-cta">
+      <a class="btn btn-primary" href="https://lv-agent-web.onrender.com/" rel="noopener">启动网页版 ↗</a>
+    </div>
+  </section>
+
+  <!-- Quick Start -->
+  <section class="quickstart reveal" id="quickstart">
+    <div class="section-head reveal">
+      <span class="section-num">§ 06</span>
+      <span class="section-label">快速开始</span>
+      <span class="section-tail">三步即用</span>
+    </div>
+    <div class="qs-grid">
+      <div class="qs-step">
+        <span class="qs-num">STEP 01</span>
+        <h3>安装</h3>
+        <div class="qs-code">
+          <code><span class="qs-comment"># 终端版</span></code>
+          <code>pip install lv-agent</code>
+          <code><span class="qs-comment"># 或下载桌面版 DMG</span></code>
+        </div>
+        <p class="qs-note">支持 macOS (arm64) 与 Windows (x64)。</p>
+      </div>
+      <div class="qs-step">
+        <span class="qs-num">STEP 02</span>
+        <h3>配置</h3>
+        <div class="qs-code">
+          <code><span class="qs-comment"># 设置 API Key</span></code>
+          <code>export LV_API_KEY="sk-..."</code>
+        </div>
+        <p class="qs-note">首次运行自动创建 <code>~/.lv-agent/config.yaml</code>。</p>
+      </div>
+      <div class="qs-step">
+        <span class="qs-num">STEP 03</span>
+        <h3>运行</h3>
+        <div class="qs-code">
+          <code>lv</code>
+          <code><span class="qs-comment"># 启动交互式终端</span></code>
+        </div>
+        <p class="qs-note">输入问题即可开始，输入 <code>/help</code> 查看命令。</p>
+      </div>
+    </div>
+    <div class="qs-tips">
+      <div class="qs-tip">
+        <span class="qs-tip-label">提示</span>
+        <p>网页版无需配置，直接访问 <a href="https://lv-agent-web.onrender.com/" rel="noopener">lv-agent-web.onrender.com</a> 即可使用。</p>
+      </div>
+      <div class="qs-tip">
+        <span class="qs-tip-label">文档</span>
+        <p>完整使用文档与 API 参考见 <a href="https://github.com/Xinchen1/LV-Agent" target="_blank" rel="noopener">GitHub 仓库</a>。</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- FAQ -->
+  <section class="faq reveal" id="faq">
+    <div class="section-head reveal">
+      <span class="section-num">§ 07</span>
+      <span class="section-label">常见问题</span>
+      <span class="section-tail">FAQ</span>
+    </div>
+    <div class="faq-list">
+      <details class="faq-item">
+        <summary>LV Agent 支持哪些模型？</summary>
+        <p>默认配置 DeepSeek-V4-Flash。同时支持 OpenAI、Anthropic、Google Gemini 等主流模型，可在 <code>config.yaml</code> 中切换。</p>
+      </details>
+      <details class="faq-item">
+        <summary>如何配置 API Key？</summary>
+        <p>通过环境变量 <code>LV_API_KEY</code> 传入，或写入 <code>~/.lv-agent/config.yaml</code>。API Key 仅存储在本地，不会上传到任何服务器。</p>
+      </details>
+      <details class="faq-item">
+        <summary>网页版和终端版有什么区别？</summary>
+        <p>终端版提供完整的 19+ 工具链、本地文件系统访问和桌面集成。网页版在浏览器中运行，支持核心推理与工具调用，适合快速体验和跨设备使用。详见下方版本对比。</p>
+      </details>
+      <details class="faq-item">
+        <summary>数据是否会上传到服务器？</summary>
+        <p>不会。LV Agent 在本地运行，对话和工具调用直接发送到你所配置的 LLM API。你的代码、文件和数据永远不会经过 LV Agent 的服务器。</p>
+      </details>
+      <details class="faq-item">
+        <summary>支持哪些操作系统？</summary>
+        <p>macOS (Apple Silicon arm64) 和 Windows 10/11 (x64)。Linux 可通过 <code>pip install lv-agent</code> 使用终端版。网页版在任何现代浏览器中可用。</p>
+      </details>
+      <details class="faq-item">
+        <summary>如何贡献代码或报告问题？</summary>
+        <p>欢迎在 <a href="https://github.com/Xinchen1/LV-Agent" target="_blank" rel="noopener">GitHub</a> 提交 Issue 或 Pull Request。请遵循项目的代码风格与测试规范。</p>
+      </details>
+    </div>
+  </section>
+
+  <!-- Edition comparison -->
+  <section class="compare reveal" id="editions">
+    <div class="section-head reveal">
+      <span class="section-num">§ 08</span>
+      <span class="section-label">版本对比</span>
+      <span class="section-tail">终端版 vs 网页版</span>
+    </div>
+    <div class="cmp-table">
+      <div class="cmp-row cmp-head">
+        <span>功能</span>
+        <span>终端版</span>
+        <span>网页版</span>
+      </div>
+      <div class="cmp-row">
+        <span class="cmp-feat">多轮推理与规划</span>
+        <span class="yes">✓ 完整</span>
+        <span class="yes">✓ 完整</span>
+      </div>
+      <div class="cmp-row">
+        <span class="cmp-feat">工具链 (19+ 工具)</span>
+        <span class="yes">✓ 全部</span>
+        <span class="lim">核心子集</span>
+      </div>
+      <div class="cmp-row">
+        <span class="cmp-feat">本地文件系统访问</span>
+        <span class="yes">✓ 完整</span>
+        <span class="lim">工作区沙箱</span>
+      </div>
+      <div class="cmp-row">
+        <span class="cmp-feat">代码执行 (Python/Bash)</span>
+        <span class="yes">✓ 原生</span>
+        <span class="lim">受限环境</span>
+      </div>
+      <div class="cmp-row">
+        <span class="cmp-feat">PDF 生成与下载</span>
+        <span class="yes">✓</span>
+        <span class="yes">✓</span>
+      </div>
+      <div class="cmp-row">
+        <span class="cmp-feat">长距离记忆 (知识图谱)</span>
+        <span class="yes">✓</span>
+        <span class="lim">会话内</span>
+      </div>
+      <div class="cmp-row">
+        <span class="cmp-feat">桌面集成 (通知/快捷键)</span>
+        <span class="yes">✓</span>
+        <span class="no">—</span>
+      </div>
+      <div class="cmp-row">
+        <span class="cmp-feat">无需安装</span>
+        <span class="no">—</span>
+        <span class="yes">✓</span>
+      </div>
+      <div class="cmp-row">
+        <span class="cmp-feat">跨设备使用</span>
+        <span class="lim">需同步配置</span>
+        <span class="yes">✓ 开箱即用</span>
+      </div>
+    </div>
   </section>
 
   <!-- Colophon -->
