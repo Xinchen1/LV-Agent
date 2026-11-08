@@ -13,8 +13,8 @@ build-backend = "poetry.core.masonry.api"
 
 [tool.poetry]
 name = "lv-agent"
-version = "1.1.0"
-description = "Terminal-native deep-thinking agent: recurrent reasoning, real tools, memory & self-learning"
+version = "1.2.0"
+description = "Terminal-native deep-thinking agent + Personal Agent OS: recurrent reasoning, real tools, memory, routing & automations"
 authors = ["cleveris research"]
 readme = "README.md"
 license = "AGPL-3.0-only"

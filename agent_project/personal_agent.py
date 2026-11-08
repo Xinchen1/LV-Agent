@@ -112,6 +112,19 @@ _SHORTCUT_ALIASES = {
     "/habit": "habit",
     "/profile": "profile",
     "/pref": "profile",
+    # ── Personal Agent OS ──
+    "/os": "os",
+    "/agents": "agents",
+    "/route": "route",
+    "/plan": "plan",
+    "/review": "review",
+    "/decide": "decide",
+    "/inbox": "inbox",
+    "/automations": "automations",
+    "/auto": "automations",
+    "/logs": "logs",
+    "/reflect": "reflect",
+    "/daemon": "daemon",
 }
 
 
@@ -237,7 +250,34 @@ class PersonalAgent(OpenMythosAgent):
         self._shortcut_cache: Dict[str, Tuple[float, str]] = {}
         # 工具就绪标记
         self._personal_tools_ready = False
+        # Personal Agent OS 内核(路由 + 状态 + 自动化)
+        self._os_kernel = None
         self._ensure_personal_tools()
+
+    # ---------------- Personal Agent OS ----------------
+
+    @property
+    def os_kernel(self):
+        """Lazy-created OS kernel (routing table + prompt overlay)."""
+        if self._os_kernel is None:
+            from .agent_os.kernel import OSKernel
+            try:
+                self._os_kernel = OSKernel()
+            except Exception as e:  # pragma: no cover - defensive
+                self.logger.debug(f"os kernel unavailable: {e}")
+                return None
+        return self._os_kernel
+
+    def _os_prompt_overlay(self, task: str) -> str:
+        """OS 层注入到 system prompt 的上下文(专员身份 + 当前状态)。"""
+        kernel = self.os_kernel
+        if kernel is None:
+            return ""
+        try:
+            return kernel.overlay(task)
+        except Exception as e:
+            self.logger.debug(f"os overlay failed: {e}")
+            return ""
 
     # ---------------- 个人画像 ----------------
 
@@ -300,13 +340,52 @@ class PersonalAgent(OpenMythosAgent):
         self._ensure_personal_tools()
         return TOOLS_REGISTRY.get(name)
 
+    # ---------------- OS 命令 ----------------
+
+    def _cmd_os_command(self, command: str, rest: str = "") -> str:
+        """执行一条 Personal Agent OS 命令(零 LLM)。"""
+        from .agent_os import commands as os_commands
+        output = os_commands.dispatch(command, rest, agent=self)
+        if output is None:
+            return f"未知 OS 命令：{command}"
+        return output
+
+    def _cmd_os(self, rest: str = "") -> str:
+        """/os 面板: 状态总览 + 可用命令。"""
+        body = self._cmd_os_command("status", rest)
+        if rest.strip():
+            return body
+        return body + "\n" + self._cmd_os_command("agents", "")
+
     # ---------------- 快捷命令 ----------------
 
     def _handle_shortcut(self, command: str, rest: str) -> Dict[str, Any]:
         """执行快捷命令，返回 agent 运行结果格式的 dict。"""
         started_at = datetime.now()
         try:
-            if command == "today":
+            if command == "os":
+                result = self._cmd_os(rest)
+            elif command == "agents":
+                result = self._cmd_os_command("agents", rest)
+            elif command == "route":
+                result = self._cmd_os_command("route", rest)
+            elif command == "plan":
+                result = self._cmd_os_command("plan", rest)
+            elif command == "review":
+                result = self._cmd_os_command("review", rest)
+            elif command == "decide":
+                result = self._cmd_os_command("decide", rest)
+            elif command == "inbox":
+                result = self._cmd_os_command("inbox", rest)
+            elif command == "automations":
+                result = self._cmd_os_command("automations", rest)
+            elif command == "logs":
+                result = self._cmd_os_command("logs", rest)
+            elif command == "reflect":
+                result = self._cmd_os_command("reflect", rest)
+            elif command == "daemon":
+                result = self._cmd_os_command("daemon", rest)
+            elif command == "today":
                 result = self._cmd_today()
             elif command == "briefing":
                 result = self._cmd_briefing(rest)

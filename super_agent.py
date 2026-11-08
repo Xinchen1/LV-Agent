@@ -367,6 +367,7 @@ class SuperAgentCLI:
     "/deep", "/research", "/deep_research", "/model", "/models", "/config", "/theme", "/code", "/status",
     "/tools", "/sessions", "/dashboard", "/drafts", "/compress", "/strategy", "/mcp", "/tg",
     "/learn", "/memskill", "/help", "/exit",
+    "/os", "/agents", "/route", "/plan", "/review", "/decide", "/inbox", "/auto", "/logs", "/daemon",
   ]
 
   def _setup_command_completion(self):
@@ -1307,8 +1308,8 @@ class SuperAgentCLI:
         renderer=_r,
         max_context_tokens=self._max_context_tokens,
         session_start=getattr(self, '_session_start', time.time()),
-        commands_full="/deep · /research · /model · /code · /help",
-        commands_compact="/model · /code · /help",
+        commands_full="/os · /deep · /model · /code · /help",
+        commands_compact="/os · /model · /code · /help",
       )
       self._status_bar_cache = sb
     return sb
@@ -2076,6 +2077,16 @@ class SuperAgentCLI:
         print(_h_cmd("/tg [...]", "Telegram bot control"))
         print(_h_cmd("/learn [topic]", "learn a memory skill"))
         print(_h_cmd("/memskill [...]", "manage memory skills"))
+        print(_h_cmd("/os", "personal agent OS dashboard"))
+        print(_h_cmd("/agents", "OS specialist routing table"))
+        print(_h_cmd("/route <task>", "preview OS routing"))
+        print(_h_cmd("/plan", "today's plan"))
+        print(_h_cmd("/review", "daily review (writes reflection)"))
+        print(_h_cmd("/decide <topic>", "record a decision"))
+        print(_h_cmd("/inbox [add|done]", "triage inbox"))
+        print(_h_cmd("/auto [...]", "scheduled automations"))
+        print(_h_cmd("/logs", "today's OS log"))
+        print(_h_cmd("/daemon [install]", "macOS launchd daemon"))
         print(_h_cmd("!<command>", "run shell directly"))
         print(_h_cmd("@<file>", "attach file to prompt"))
         print(_h_cmd("/help", "show this help"))

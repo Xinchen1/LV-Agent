@@ -132,6 +132,8 @@ class OpenMythosAgent(AgentIntentMixin, AgentToolsMixin):
         # 一次性强制快路开关: run(fast=True) 的回合跳过记忆召回/规划/多轮循环, 单次 LLM 直接作答
         self._force_fast_once: bool = False
         self._last_user_task_raw: str = ""  # 本轮用户原话, 供语言兜底(_relang_if_needed)判定
+        # Personal Agent OS 注入点(默认无覆盖, 子类如 PersonalAgent 提供 OS 上下文)
+        self._os_kernel = None
 
         # 动态 token 统计（连接真实 LLM 调用）
         self.session_token_usage = {"total": 0, "stream": [], "last_call_tokens": 0}
@@ -1883,6 +1885,10 @@ class OpenMythosAgent(AgentIntentMixin, AgentToolsMixin):
             parts.append("## Active Skill Instructions:\n" + skill_context)
         return parts
 
+    def _os_prompt_overlay(self, task: str) -> str:
+        """Personal Agent OS 注入段(默认空; 子类可覆盖为专员身份 + 当前状态)。"""
+        return ""
+
     def _build_fast_static_prefix(self) -> str:
         """快车道静态前缀装配函数(供 PrefixCache 未命中时调用).
 
@@ -1973,6 +1979,14 @@ class OpenMythosAgent(AgentIntentMixin, AgentToolsMixin):
             self._build_fast_static_prefix,
         )
         system_parts = [static_prefix]
+        # Personal Agent OS: 注入当前专员身份 + OS 状态(有子类覆盖时)
+        try:
+            os_overlay = self._os_prompt_overlay(task)
+        except Exception as e:
+            os_overlay = ""
+            self.logger.debug(f"os overlay failed: {e}")
+        if os_overlay:
+            system_parts.append(os_overlay)
         # Note: System prompt is now fully in English as requested. Chinese instructions kept for final answer style only.
         if is_continuation:
             system_parts.append(
@@ -3703,6 +3717,14 @@ class OpenMythosAgent(AgentIntentMixin, AgentToolsMixin):
         # Retrieve strategy advice from past successes
         strategy_advice = self.strategy_db.get_advice_for_task(task) if self.strategy_db else ""
         context_parts = self._collect_context_parts(task, history_context, memory_context)
+        # Personal Agent OS: 专员身份 + 状态摘要置于上下文最前
+        try:
+            os_overlay = self._os_prompt_overlay(task)
+        except Exception as e:
+            os_overlay = ""
+            self.logger.debug(f"os overlay failed: {e}")
+        if os_overlay:
+            context_parts.insert(0, os_overlay)
         if strategy_advice:
             context_parts.append(strategy_advice)
         if plan_context:
